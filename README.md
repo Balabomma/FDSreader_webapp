@@ -317,7 +317,6 @@ For a scripted Smokeview figure, run `smokeview.capture(4)` in the browser conso
 | Performance | always written (`CHID_cpu.csv` at the end of the run or every `DT_CPU`) | `CHID_cpu.csv`, `CHID_steps.csv` |
 | 3D Scene / Smokeview GEOM | `&GEOM`, terrain, `&BNDF` on GEOM, `&SLCF SLICETYPE='INCLUDE_GEOM'` / `'CUT_CELLS'` | `.ge`, `.be`, `.gsf`, `.sf` |
 
-FDS+Evac (evacuation) output is not supported: it exists only in FDS 6.7.7 and older.
 
 ## Large cases and performance
 
@@ -852,5 +851,5 @@ The app is released under the MIT License (see `LICENSE`). fdsreader is a separa
 
 ## Author
 
-Sai Pavan Balabomma, University of Central Lancashire (UCLan). Issues and suggestions:
+Sai Pavan Balabomma, University of Lancashire. Issues and suggestions:
 <https://github.com/Balabomma/FDSreader_webapp/issues>.
