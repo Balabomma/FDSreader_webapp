@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}FDSReader Webapp — Simulation Overview{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3">
+  <div class="row g-3">
+    <div class="col-12">
+      <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <h6 class="mb-0"><i class="bi bi-info-circle text-info"></i> Simulation Overview <span class="text-secondary small" id="ovPath"></span></h6>
+          <div class="d-flex gap-2">
+            <button class="btn btn-sm btn-outline-warning" onclick="ovReload()" title="Clear fdsreader cache and parse the case again (picks up new output of a running case)">
+              <i class="bi bi-arrow-clockwise"></i> Reload case
+            </button>
+            <button class="btn btn-sm btn-outline-info" onclick="ovLoad()"><i class="bi bi-arrow-repeat"></i> Refresh</button>
+          </div>
+        </div>
+        <div class="card-body" id="ovSummary"><span class="text-secondary">Loading…</span></div>
+      </div>
+    </div>
+
+    <!-- Run status -->
+    <div class="col-lg-6">
+      <div class="card h-100">
+        <div class="card-header"><h6 class="mb-0"><i class="bi bi-terminal"></i> Run status (<code>CHID.out</code>)</h6></div>
+        <div class="card-body small" id="ovOut"></div>
+      </div>
+    </div>
+
+    <!-- Data inventory -->
+    <div class="col-lg-6">
+      <div class="card h-100">
+        <div class="card-header"><h6 class="mb-0"><i class="bi bi-boxes"></i> Data inventory</h6></div>
+        <div class="card-body small p-2"><div class="table-responsive"><table class="table table-sm mb-0" id="ovInventory"></table></div></div>
+      </div>
+    </div>
+
+    <!-- Geometry layout -->
+    <div class="col-12">
+      <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <h6 class="mb-0"><i class="bi bi-bounding-box"></i> Geometry layout — meshes, obstructions, devices</h6>
+          <div class="d-flex gap-2 align-items-center">
+            <label class="small text-secondary mb-0" for="ovLayoutTime">Obstructions at t (s)</label>
+            <input type="number" id="ovLayoutTime" class="form-control form-control-sm" style="width:100px" placeholder="all">
+            <div class="form-check mb-0">
+              <input class="form-check-input" type="checkbox" id="ovLayoutDevc" checked>
+              <label class="form-check-label small" for="ovLayoutDevc">devices</label>
+            </div>
+            <button class="btn btn-sm btn-info" onclick="ovLayout()"><i class="bi bi-image"></i> Draw</button>
+            <a class="btn btn-sm btn-outline-secondary" href="/scene"><i class="bi bi-badge-3d"></i> 3D scene</a>
+          </div>
+        </div>
+        <div class="card-body text-center p-2" id="ovLayoutArea"><span class="text-secondary small">Click Draw.</span></div>
+      </div>
+    </div>
+
+    <!-- Point locator -->
+    <div class="col-12">
+      <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <h6 class="mb-0"><i class="bi bi-crosshair"></i> Point locator <span class="small text-secondary">(Mesh.coordinate_to_index, get_obstruction_mask)</span></h6>
+          <div class="d-flex gap-2 align-items-center">
+            <input type="number" id="ovLocX" class="form-control form-control-sm" style="width:80px" placeholder="x" step="any">
+            <input type="number" id="ovLocY" class="form-control form-control-sm" style="width:80px" placeholder="y" step="any">
+            <input type="number" id="ovLocZ" class="form-control form-control-sm" style="width:80px" placeholder="z" step="any">
+            <input type="number" id="ovLocT" class="form-control form-control-sm" style="width:80px" placeholder="t (s)" step="any" title="Time for the solid/gas check (removed or created obstructions)">
+            <button class="btn btn-sm btn-info" onclick="ovLocate()"><i class="bi bi-search"></i> Locate</button>
+          </div>
+        </div>
+        <div class="card-body small" id="ovLocateOut"><span class="text-secondary">Which mesh and cell hold a point, the cell size there, whether it is inside an obstruction, and the nearest devices. Use it to check DEVC, PROF and probe positions.</span></div>
+      </div>
+    </div>
+
+    <!-- Meshes -->
+    <div class="col-lg-6">
+      <div class="card h-100">
+        <div class="card-header"><h6 class="mb-0"><i class="bi bi-grid-3x3"></i> Meshes</h6></div>
+        <div class="card-body small p-2"><div class="table-responsive" style="max-height:340px"><table class="table table-sm mb-0" id="ovMeshes"></table></div></div>
+      </div>
+    </div>
+
+    <!-- Surfaces & vents -->
+    <div class="col-lg-6">
+      <div class="card h-100">
+        <div class="card-header"><h6 class="mb-0"><i class="bi bi-palette2"></i> Surfaces &amp; vents</h6></div>
+        <div class="card-body small p-2">
+          <div class="table-responsive" style="max-height:200px"><table class="table table-sm mb-2" id="ovSurfaces"></table></div>
+          <div class="table-responsive" style="max-height:130px"><table class="table table-sm mb-0" id="ovVents"></table></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Obstructions -->
+    <div class="col-12">
+      <div class="card">
+        <div class="card-header"><h6 class="mb-0"><i class="bi bi-bricks"></i> Obstructions</h6></div>
+        <div class="card-body small p-2"><div class="table-responsive" style="max-height:360px"><table class="table table-sm mb-0" id="ovObsts"></table></div></div>
+      </div>
+    </div>
+
+    <!-- Settings & export -->
+    <div class="col-lg-6">
+      <div class="card h-100">
+        <div class="card-header"><h6 class="mb-0"><i class="bi bi-sliders"></i> fdsreader settings</h6></div>
+        <div class="card-body small">
+          <div id="ovSettings"></div>
+          <p class="text-secondary mb-0 mt-2">Apply to cases loaded afterwards — use <em>Reload case</em> to re-parse with new settings.
+            <code>ENABLE_CACHING</code> (off by default here) writes a <code>CHID.pickle</code> into the case folder for faster re-opening; <code>LAZY_LOAD</code> reads arrays only when used
+            (off: every output at load, slow and memory-hungry on big runs).
+            A module that fails to parse is skipped either way and listed in the case summary's warning box &mdash; <code>IGNORE_ERRORS</code> only silences its log warning
+            (for every case until the app restarts), <code>DEBUG</code> instead stops the load at the first failure and shows the error.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="card h-100">
+        <div class="card-header"><h6 class="mb-0"><i class="bi bi-file-earmark-binary"></i> Raw data export (<code>fdsreader.export</code>)</h6></div>
+        <div class="card-body small">
+          <p class="text-secondary">Exports arrays as raw binary files with YAML metadata (for custom tools and web 3-D viewers), zipped.</p>
+          <div class="row g-2 align-items-end">
+            <div class="col-5">
+              <label class="form-label small text-secondary mb-0">What</label>
+              <select id="ovExpKind" class="form-select form-select-sm">
+                <option value="all">Whole simulation</option>
+                <option value="slice">One slice</option>
+                <option value="boundary">One obstruction (BNDF)</option>
+                <option value="smoke3d">One Smoke3D</option>
+              </select>
+            </div>
+            <div class="col-3">
+              <label class="form-label small text-secondary mb-0">Index / ID</label>
+              <input id="ovExpIndex" class="form-control form-control-sm" value="0">
+            </div>
+            <div class="col-4"><button class="btn btn-sm btn-success w-100" onclick="ovExport()"><i class="bi bi-download"></i> Export ZIP</button></div>
+          </div>
+          <p class="small text-secondary mt-2 mb-0">CSV downloads of devices, HRR/mass/ctrl, slice frames and boundary faces are on the respective viewers.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>document.addEventListener('DOMContentLoaded', () => ovLoad());</script>
+{% endblock %}

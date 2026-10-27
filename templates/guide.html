@@ -1,0 +1,377 @@
+{% extends "base.html" %}
+{% block title %}FDSReader Webapp — Help{% endblock %}
+
+{% macro code(text) -%}
+<pre class="snippet"><button class="btn btn-outline-secondary copy-btn" type="button">copy</button><code>{{ text }}</code></pre>
+{%- endmacro %}
+
+{% block content %}
+<div class="container-fluid py-3">
+  <div class="row g-4">
+    <!-- TOC -->
+    <div class="col-lg-2 d-none d-lg-block">
+      <nav class="learn-toc">
+        <div class="toc-part">Start</div>
+        <a href="#quickstart" data-toc-for="quickstart">Quick start</a>
+        <a href="#outputs" data-toc-for="outputs">FDS output → viewer</a>
+        <div class="toc-part">Viewers</div>
+        <a href="#slices" data-toc-for="slices">Slice (SLCF)</a>
+        <a href="#boundaries" data-toc-for="boundaries">Boundary (BNDF)</a>
+        <a href="#devices" data-toc-for="devices">Devices (DEVC)</a>
+        <a href="#hrr" data-toc-for="hrr">HRR &amp; energy</a>
+        <a href="#plot3d" data-toc-for="plot3d">Plot3D</a>
+        <a href="#smoke3d" data-toc-for="smoke3d">Smoke3D</a>
+        <a href="#particles" data-toc-for="particles">Particles</a>
+        <a href="#isosurfaces" data-toc-for="isosurfaces">Isosurfaces</a>
+        <a href="#performance" data-toc-for="performance">Performance</a>
+        <a href="#overview3d" data-toc-for="overview3d">Overview &amp; 3D Scene</a>
+        <a href="#docsapi" data-toc-for="docsapi">More fdsreader API</a>
+        <div class="toc-part">Reference</div>
+        <a href="#exports" data-toc-for="exports">Exports</a>
+        <a href="#interface" data-toc-for="interface">Themes &amp; shortcuts</a>
+        <a href="#api" data-toc-for="api">REST API</a>
+        <a href="#troubleshooting" data-toc-for="troubleshooting">Troubleshooting</a>
+      </nav>
+    </div>
+
+    <div class="col-lg-10">
+      <div class="card mb-4">
+        <div class="card-body">
+          <h3 class="mb-1"><i class="bi bi-question-circle text-danger"></i> Help — every capability</h3>
+          <p class="text-secondary mb-0">
+            What each page does, which FDS output it needs, every control, how to read the result like a fire engineer,
+            and the equivalent <code>fdsreader</code> Python so you can reproduce any plot in a script or notebook.
+          </p>
+        </div>
+      </div>
+
+      <!-- ═══ QUICK START ═════════════════════════════════════ -->
+      <section class="guide-section mb-5" id="quickstart">
+        <h4>Quick start</h4>
+        <ol>
+          <li><strong>Install</strong> — run <code>install.bat</code> (Windows) or <code>install.sh</code>, or
+            <code>pip install -r requirements.txt</code> in a virtual environment (Flask, fdsreader, NumPy, Matplotlib, Pillow).</li>
+          <li><strong>Start</strong> — <code>python app.py</code>, then open <a class="text-info" href="http://localhost:5000">http://localhost:5000</a>.</li>
+          <li><strong>Load a case</strong> — on <a class="text-info" href="/">Home</a>, paste the folder that contains <code>CHID.smv</code>
+            (or the <code>.smv</code> file itself, or use <i class="bi bi-folder-symlink"></i> <em>Browse</em>, where case folders carry an
+            <span class="badge bg-success">FDS case</span> badge and a double-click loads them). A parent folder works too: with one case
+            below it (e.g. <code>case\rundir\CHID.smv</code>) that case opens, with several they are listed to pick from.
+            Recently opened cases are listed under the path box. <em>Load</em> parses the
+            case with <code>fdsreader.Simulation(path)</code> and shows counts of meshes, slices, boundary obstructions, devices,
+            HRR columns, Plot3D/Smoke3D/particle/isosurface data and CPU/step logs; tiles of viewers the case has no output for are dimmed, and those viewers grey out their controls.</li>
+          <li><strong>Pick a viewer</strong> — from the Home tiles or the navigation bar. The loaded path is remembered in your browser,
+            and the parsed simulation is cached on the server, so switching pages is instant. The badge on the right of the navbar shows the loaded CHID
+            (hover for the path, click for the Overview). Each viewer opens with its first dataset selected; long time lists get a slider; particles and isosurfaces open on the first output time that has data, with the time in seconds shown under the index.
+            Messages and errors appear as notes in the top-right corner, which close by themselves.</li>
+        </ol>
+        {{ code("import fdsreader\nsim = fdsreader.Simulation(r\"C:\\path\\to\\case\")   # folder with CHID.smv\nprint(sim)                                        # what the Home page summarises\nprint(fdsreader.__version__)") }}
+        <p class="small text-secondary">Results can be read while FDS is still running; reload the page (and the case) to pick up new output.
+          fdsreader must match your FDS output format — keep it updated when you update FDS.</p>
+      </section>
+
+      <!-- ═══ OUTPUTS → VIEWERS ═══════════════════════════════ -->
+      <section class="guide-section mb-5" id="outputs">
+        <h4>Which FDS input produces data for which viewer</h4>
+        <div class="table-responsive">
+        <table class="table table-sm align-middle">
+          <thead><tr><th>Viewer</th><th>FDS input</th><th>Files</th><th>Typical use</th></tr></thead>
+          <tbody>
+            <tr><td><a class="text-info" href="/slices">Slice</a></td><td><code>&amp;SLCF PBY=0, QUANTITY='TEMPERATURE' /</code><br><code>&amp;SLCF PBZ=1.8, QUANTITY='VISIBILITY' /</code></td><td><code>.sf</code></td><td>Field snapshots, plume shape, layer height, ASET maps</td></tr>
+            <tr><td><a class="text-info" href="/boundaries">Boundary</a></td><td><code>&amp;BNDF QUANTITY='WALL TEMPERATURE' /</code><br><code>&amp;OBST ..., BNDF_OBST=T /</code> (default)</td><td><code>.bf</code></td><td>Surface temperatures, heat fluxes, burning rates</td></tr>
+            <tr><td><a class="text-info" href="/devices">Devices</a></td><td><code>&amp;DEVC XYZ=..., QUANTITY='THERMOCOUPLE', ID='TC1' /</code><br>line devices with <code>XB=..., POINTS=n</code></td><td><code>CHID_devc.csv</code></td><td>Comparison with measurements, thermocouple trees, door flows</td></tr>
+            <tr><td><a class="text-info" href="/hrr">HRR</a></td><td>always written (<code>DT_HRR</code> on <code>&amp;DUMP</code>)</td><td><code>CHID_hrr.csv</code></td><td>Fire size check, energy budget, MLR</td></tr>
+            <tr><td><a class="text-info" href="/plot3d">Plot3D</a></td><td><code>&amp;DUMP DT_PL3D=60., PLOT3D_QUANTITY(1:5)=... /</code></td><td><code>.q</code></td><td>Full 3-D field at a few instants</td></tr>
+            <tr><td><a class="text-info" href="/smoke3d">Smoke3D</a></td><td>default on (<code>SMOKE3D=T</code> on <code>&amp;DUMP</code>); <code>&amp;SMOKE3D</code> for more quantities</td><td><code>.s3d</code></td><td>Smoke and HRRPUV distribution</td></tr>
+            <tr><td><a class="text-info" href="/particles">Particles</a></td><td><code>&amp;PART ID=..., SAMPLING_FACTOR=.. /</code> + sprinklers/nozzles</td><td><code>.prt5</code></td><td>Sprays, droplet sizes and temperatures</td></tr>
+            <tr><td><a class="text-info" href="/isosurfaces">Isosurfaces</a></td><td><code>&amp;ISOF QUANTITY='TEMPERATURE', VALUE(1)=300. /</code></td><td><code>.iso</code></td><td>Envelope of a threshold (e.g. flame, 300 °C)</td></tr>
+            <tr><td><a class="text-info" href="/performance">Performance</a></td><td>always written</td><td><code>CHID_cpu.csv</code>, <code>CHID_steps.csv</code></td><td>Run cost, load balance, time step history</td></tr>
+          </tbody>
+        </table>
+        </div>
+        <p class="small text-secondary">Output intervals come from <code>&amp;DUMP</code>: <code>NFRAMES</code> (default 1000) or <code>DT_SLCF</code>, <code>DT_BNDF</code>,
+          <code>DT_DEVC</code>, … — a case with <code>T_END=60</code> and <code>NFRAMES=60</code> writes every second, i.e. 61 samples including t = 0.</p>
+      </section>
+
+      <!-- ═══ SLICES ══════════════════════════════════════════ -->
+      <section class="guide-section mb-5" id="slices">
+        <h4><i class="bi bi-layers"></i> Slice Viewer (SLCF)</h4>
+        <p>2-D planes of gas-phase quantities. Pick a slice (quantity, plane and position are listed), then a view mode.</p>
+        <table class="table table-sm">
+          <tbody>
+            <tr><th style="width:22%">Data mode</th><td><strong>Global (merged)</strong> joins all meshes with <code>slc.to_global()</code>; <strong>Single mesh</strong>
+              shows one sub-slice — useful to inspect mesh boundaries or when a cell-centred slice lies exactly on a mesh interface (FDS then writes two copies).</td></tr>
+            <tr><th>Single timestep</th><td>Contour plot at the nearest output time; <em>Render</em>, or <em>Download HD PNG</em>.</td></tr>
+            <tr><th>Multi timestep</th><td>Ctrl/Shift-select several times → a 2-column grid with one shared colour scale; <em>Separate PNGs (ZIP)</em> exports one figure per time with the same scale, ready for a paper figure panel.</td></tr>
+            <tr><th>Animation</th><td>From/To time, number of frames and FPS → frames are rendered server-side, then played in the browser with a scrubber.
+              Export as GIF or a ZIP of 300 DPI PNGs. Keyboard: <kbd>Space</kbd> play/pause, <kbd>←</kbd>/<kbd>→</kbd> step, <kbd>Home</kbd>/<kbd>End</kbd>.</td></tr>
+            <tr><th>Line profile</th><td>Values along a line in the slice plane at a chosen position and time — e.g. a vertical temperature profile through a door.</td></tr>
+            <tr><th>Point time-series</th><td>History at one (x, y/z) point of the plane — a "virtual device" if you forgot a DEVC.</td></tr>
+            <tr><th>Common</th><td>Colormap, fixed <code>vmin</code>/<code>vmax</code> (set these to compare cases fairly), colourbar and axis-label toggles, download current frame.</td></tr>
+          </tbody>
+        </table>
+        <p class="small"><strong>Engineering tips.</strong> Use a fixed colour range when comparing times or cases. Obstruction cells are blank (NaN).
+          A vertical temperature slice through the fire gives the smoke layer interface;
+          a horizontal soot/visibility slice at head height gives ASET.
+          Mass flow through an opening = Σ ρ·u·dA over a slice in the opening.</p>
+        {{ code("slc = sim.slices.filter_by_quantity(\"TEMPERATURE\")[0]     # or sim.slices.get_nearest(x=0, z=1)\nit = slc.get_nearest_timestep(60.0)\ndata, coords = slc.to_global(return_coordinates=True)   # all meshes merged\nfield = data[it]                                        # 2-D array (dir1, dir2)\nprint(slc.extent, slc.extent_dirs, slc.quantity.unit)") }}
+      </section>
+
+      <!-- ═══ BOUNDARIES ══════════════════════════════════════ -->
+      <section class="guide-section mb-5" id="boundaries">
+        <h4><i class="bi bi-bricks"></i> Boundary Viewer (BNDF)</h4>
+        <p>Surface quantities on obstructions. Only obstructions with boundary data are listed.</p>
+        <table class="table table-sm"><tbody>
+          <tr><th style="width:22%">Obstruction / quantity / face</th><td>Pick the OBST, the BNDF quantity and the face orientation (±x, ±y, ±z = ±1, ±2, ±3).</td></tr>
+          <tr><th>View modes</th><td>Single timestep, multi-timestep grid (shared scale + separate PNG ZIP), animation (GIF / PNG sequence), and <strong>time-series of the face centre</strong>.</td></tr>
+          <tr><th>Common</th><td>Colormap, vmin/vmax, colourbar, downloads.</td></tr>
+        </tbody></table>
+        <p class="small"><strong>Engineering tips.</strong> <code>WALL TEMPERATURE</code> and <code>NET HEAT FLUX</code> are the usual design outputs; know which
+          heat flux you are plotting — incident, radiative, convective, net and gauge differ
+          Heat Transfer example). For burning surfaces, <code>BURNING RATE</code> × Δh<sub>c</sub> ≈ local HRR.</p>
+        {{ code("obst = sim.obstructions.get_by_id(\"Wall\")\nprint(obst.has_boundary_data, obst.quantities, obst.orientations)\nfaces = obst.get_global_boundary_data_arrays(\"WALL TEMPERATURE\")\nwall = faces[-1]                                    # orientation -1 (face looking -x)\nit = obst.get_nearest_timestep(300.0)\nframe = wall[it]") }}
+      </section>
+
+      <!-- ═══ DEVICES ═════════════════════════════════════════ -->
+      <section class="guide-section mb-5" id="devices">
+        <h4><i class="bi bi-thermometer-half"></i> Device Viewer (DEVC)</h4>
+        <table class="table table-sm"><tbody>
+          <tr><th style="width:22%">Plot selected devices</th><td>Filter by quantity, tick devices (Select all / Clear), optional time window and grid. Units come from the CSV header.</td></tr>
+          <tr><th>Dual-axis comparison</th><td>Left-axis and right-axis device sets with independent units — e.g. temperature vs. heat flux, or HRR-related CTRL output vs. a detector.</td></tr>
+          <tr><th>Line devices</th><td>Points of a line device (<code>XB=…, POINTS=n</code>) are listed as <code>ID[1]…ID[n]</code> with a
+            <span class="badge bg-info text-dark">profile</span> badge. FDS writes them to <code>CHID_line.csv</code> as one end-of-run value
+            per point (unless <code>TIME_HISTORY=T</code>), so selecting only such points draws value-vs-position profiles — e.g. the door
+            velocity and temperature trees of the Steckler cases.</td></tr>
+          <tr><th>Downloads</th><td>Current plot PNG or 300 DPI PNG.</td></tr>
+        </tbody></table>
+        <p class="small"><strong>Engineering tips.</strong> Device output is noisy (LES): compare <em>time-averaged</em> values over a quasi-steady window,
+          or smooth with a moving average. Use <code>THERMOCOUPLE</code>, not
+          <code>TEMPERATURE</code>, when comparing with thermocouple data — the bead lags and is biased by radiation. Devices sorted by height form a profile; line devices plot directly as profiles.</p>
+        {{ code("t = sim.devices[\"Time\"].data\ntc = sim.devices[\"TC_01\"]\nprint(tc.quantity_name, tc.unit, tc.position)\nimport numpy as np\nsteady = tc.data[t > 600].mean()            # quasi-steady mean") }}
+      </section>
+
+      <!-- ═══ HRR ═════════════════════════════════════════════ -->
+      <section class="guide-section mb-5" id="hrr">
+        <h4><i class="bi bi-fire"></i> HRR &amp; energy budget</h4>
+        <p>Columns of <code>CHID_hrr.csv</code>. Presets: <em>HRR only</em>, <em>All Q_*</em> (energy budget terms), <em>All columns</em> (including
+          mass-loss rates <code>MLR_*</code> and zone pressures).</p>
+        <table class="table table-sm small"><tbody>
+          <tr><td><code>HRR</code></td><td>gas-phase heat release rate (kW)</td></tr>
+          <tr><td><code>Q_RADI</code></td><td>net radiation into the domain — negative, because the fire radiates energy out</td></tr>
+          <tr><td><code>Q_CONV</code></td><td>sensible enthalpy flowing in through open boundaries (negative when hot gas leaves)</td></tr>
+          <tr><td><code>Q_COND</code></td><td>heat convected into the gas from walls (negative when walls absorb heat)</td></tr>
+          <tr><td><code>Q_DIFF</code>, <code>Q_PRES</code>, <code>Q_PART</code></td><td>species diffusion, pressure work, exchange with droplets/particles</td></tr>
+          <tr><td><code>Q_ENTH</code>, <code>Q_TOTAL</code></td><td>storage term and the sum of sources — they should agree (FDS User's Guide)</td></tr>
+        </tbody></table>
+        <p class="small"><strong>Engineering tips.</strong> The plateau HRR should equal HRRPUA × <em>snapped</em> burner area. Plot Q_ENTH and Q_TOTAL together to check the energy budget closes.</p>
+        {{ code("hrr = sim.hrr\nimport matplotlib.pyplot as plt\nplt.plot(hrr[\"Time\"], hrr[\"HRR\"], label=\"HRR\")\nplt.plot(hrr[\"Time\"], hrr[\"HRR\"] + hrr[\"Q_RADI\"] + hrr[\"Q_COND\"] + hrr[\"Q_CONV\"], label=\"sum\")") }}
+      </section>
+
+      <!-- ═══ PLOT3D ══════════════════════════════════════════ -->
+      <section class="guide-section mb-5" id="plot3d">
+        <h4><i class="bi bi-grid-3x3-gap"></i> Plot3D volumes</h4>
+        <p>Full 3-D fields written at <code>DT_PL3D</code> intervals (default quantities: temperature, U/V/W velocity, HRRPUV). Choose dataset, quantity
+          and time, then cut the volume with an X, Y or Z plane at any position — slices you did not define in advance. Colormap and range as for slices; HD PNG export.</p>
+        {{ code("pl3d = sim.data_3d[0]                     # first PL3D quantity\nvol, coords = pl3d.to_global(return_coordinates=True)   # (t, nx, ny, nz)") }}
+      </section>
+
+      <!-- ═══ SMOKE3D ═════════════════════════════════════════ -->
+      <section class="guide-section mb-5" id="smoke3d">
+        <h4><i class="bi bi-cloud-haze2"></i> Smoke3D</h4>
+        <p>The compressed 3-D data Smokeview uses for realistic smoke and fire rendering (soot density, HRRPUV, …). Cut-plane along X/Y/Z at any
+          position, with the same five modes as slices: single, multi-timestep grid, animation (PNG sequence), line profile and point time-series.
+          Values are decoded to physical units but stored by FDS as one byte per node (e.g. 7.8 °C steps for temperature) — fine for visual analysis,
+          use slices or devices for quantitative results. For a Smokeview-like 3-D animation open <a class="text-info" href="/smokeview">Smokeview</a>.</p>
+        {{ code("smoke = sim.smoke_3d[0]\nprint(smoke.quantity, smoke.times[-1])\nvol = smoke.to_global()") }}
+      </section>
+
+      <!-- ═══ PARTICLES ═══════════════════════════════════════ -->
+      <section class="guide-section mb-5" id="particles">
+        <h4><i class="bi bi-droplet-half"></i> Particles</h4>
+        <p><strong>2-D scatter</strong> of particle positions projected on XY/XZ/YZ at a timestep, optionally coloured by a particle quantity
+          (diameter, temperature, velocity…); <strong>histogram</strong> of a quantity with a chosen number of bins. PNG sequence export for spray development.</p>
+        <p class="small"><strong>Engineering tips.</strong> FDS tracks a <em>sample</em> of droplets, each with a weighting factor; histograms show the sampled
+          particles, not the physical count. Check droplet sizes against the specified distribution.</p>
+        {{ code("part = sim.particles[0]             # first particle class\npos = part.positions[it]            # (n, 3) at output index it\nqty = part.data                     # per-quantity arrays, as used for colouring") }}
+      </section>
+
+      <!-- ═══ ISOSURFACES ═════════════════════════════════════ -->
+      <section class="guide-section mb-5" id="isosurfaces">
+        <h4><i class="bi bi-diamond-half"></i> Isosurfaces</h4>
+        <p>Vertices of an <code>&amp;ISOF</code> surface projected onto XY/XZ/YZ at a chosen time — e.g. the 300 °C envelope or a flame
+          sheet (HRRPUV = 200 kW/m³), coloured when colour data is present. Full 3-D rendering of isosurfaces remains a Smokeview job.</p>
+      </section>
+
+      <!-- ═══ PERFORMANCE ═════════════════════════════════════ -->
+      <section class="guide-section mb-5" id="performance">
+        <h4><i class="bi bi-speedometer2"></i> Performance (CPU &amp; steps)</h4>
+        <p><strong>CPU timing</strong> (<code>CHID_cpu.csv</code>: time per routine and MPI rank — MAIN, DIVG, MASS, VELO, PRES, RADI, COMM, T_USED…)
+          and <strong>timestep data</strong> (<code>CHID_steps.csv</code>: step number, Δt, CFL, VN, pressure iterations, wall-clock).</p>
+        <p class="small"><strong>Engineering tips.</strong> A time step that drops sharply and keeps falling often precedes a numerical
+          instability crash. The CFL stays in 0.8–1.0 by design.
+          In <code>cpu.csv</code> compare <code>T_USED</code> across ranks: big differences mean poor load balance (unequal cells per mesh);
+          strong-scaling speed-up is S(n) = T(1)/T(n).</p>
+        {{ code("cpu = sim.cpu          # dict of columns from CHID_cpu.csv\nsteps = sim.steps      # dict of columns from CHID_steps.csv") }}
+      </section>
+
+      <!-- ═══ OVERVIEW & 3D ═══════════════════════════════════ -->
+      <section class="guide-section mb-5" id="overview3d">
+        <h4><i class="bi bi-info-circle"></i> Overview, 3D Scene and the extra fdsreader options</h4>
+        <ul class="small">
+          <li><a class="text-info" href="/overview">Overview</a> — FDS/fdsreader versions, run status from <code>CHID.out</code> (completed or where it stopped),
+            data inventory, meshes, obstructions (bounding box, faces, BNDF quantities, when they are removed or created), surfaces, vents,
+            a top/front/side geometry layout at any time, fdsreader settings, <em>Reload case</em> (re-reads a running case), and raw-data export.</li>
+          <li><a class="text-info" href="/scene">3D Scene</a> — rotate/zoom view of meshes, obstructions as they exist at time t, devices, isosurfaces
+            (per level, coloured by <code>QUANTITY2</code>), particles, a slice plane, <code>&amp;GEOM</code> boundary data and cut-cell geometry slices.</li>
+          <li>Slice Viewer → <em>More fdsreader options</em>: obstruction masking, velocity arrows (<code>VECTOR=T</code>), cutting 3-D slices,
+            time statistics (mean, std, min, max, time of max) and CSV of a frame.</li>
+          <li>Boundary Viewer: statistic maps (e.g. peak wall temperature) and face mean/max/min CSV. Devices: statistics table and CSV.
+            HRR: switch to <code>CHID_mass.csv</code> or <code>CHID_ctrl.csv</code>. Particles: tracks by tag and statistics vs time.
+            Plot3D/Smoke3D: domain statistics vs time (Smoke3D in physical units, decoded from the 8-bit <code>.s3d</code> data).</li>
+          <li><a class="text-info" href="/smokeview">Smokeview</a> — 3-D playback in the browser: smoke (Beer–Lambert, <code>SMOKF3D</code> extinction coefficient),
+            fire (HRRPUV above a cutoff), temperature volume, slices, boundary colours on obstruction faces, isosurfaces, particles, devices,
+            clip planes, front/side/top views and PNG. <kbd>Space</kbd> plays, <kbd>←</kbd>/<kbd>→</kbd> step. <code>/smokeview?path=CASE</code> opens a case in that tab only.
+            Layers in the same unit (e.g. temperature slices, wall temperature and the temperature volume, all °C) share one colour range and one colour bar.</li>
+        </ul>
+      </section>
+
+      <!-- ═══ MORE FROM THE FDSREADER DOCS ═════════════════════ -->
+      <section class="guide-section mb-5" id="docsapi">
+        <h4><i class="bi bi-journal-code"></i> More from the fdsreader API (1.13)</h4>
+        <p class="small">Features documented at <a class="text-info" href="https://fdsreader.readthedocs.io/en/latest/" target="_blank" rel="noopener">fdsreader.readthedocs.io</a>, and where they are in the app.</p>
+        <table class="table table-sm small"><tbody>
+          <tr><th style="width:26%">Load warnings</th><td><code>Simulation.load_errors</code>: fdsreader skips a module it cannot parse and only logs a warning,
+            so data can be silently missing (e.g. one mesh's boundary data). Home and Overview show a yellow box when that happened.</td></tr>
+          <tr><th>Activation events</th><td><code>Device.activation_times</code>: when sprinklers, heat/smoke detectors, <code>SETPOINT</code> devices and timers
+            switch ON/OFF, including control devices that write no column to <code>CHID_devc.csv</code>. Devices → <em>Activation events</em> (table + timeline).</td></tr>
+          <tr><th>Wall profiles</th><td><code>Simulation.profiles</code> from <code>&amp;PROF</code> (<code>CHID_prof_n.csv</code>): value vs depth through the solid at
+            chosen times, history at chosen depths, long-format CSV. <a class="text-info" href="/profiles">Wall Profiles</a> (under <em>More</em>).</td></tr>
+          <tr><th>Boundary value at a point</th><td>Nearest-patch search as in <code>Obstruction.get_nearest_patch</code>, run for the selected quantity:
+            time history of e.g. <code>WALL TEMPERATURE</code> at any x, y, z on the surface. Boundary Viewer → <em>More fdsreader options</em>.</td></tr>
+          <tr><th>Point locator</th><td><code>Mesh.coordinate_to_index</code>, <code>get_nearest_coordinate</code>, <code>get_obstruction_mask</code>: mesh, cell index,
+            cell size, solid or gas at time t, nearest devices. Use it to check DEVC/PROF positions. Overview → <em>Point locator</em>.
+            (In fdsreader's mask <code>True</code> means gas. The mask ignores obstructions removed or created during the run, so the app decides solid/gas from the obstructions visible at t and names them.)</td></tr>
+          <tr><th>Triangle export</th><td>Isosurfaces (<code>Isosurface.to_global</code>), GEOM boundary and geometry slices as OBJ (Blender), STL (CAD) or PLY with the
+            face value (ParaView, MeshLab). fdsreader's own <code>Isosurface.export</code> needs pyvista and meshio; the app writes the files directly.
+            Isosurfaces page and 3D Scene.</td></tr>
+          <tr><th>GEOM by surface</th><td><code>GeomBoundary.surf_ind</code> (FDS 6.10+): colour <code>&amp;GEOM</code> faces by their <code>SURF_ID</code> colour. 3D Scene → GEOM layer.</td></tr>
+          <tr><th>Auto colour scale</th><td>Colormap <em>auto</em>: zero-centred <code>RdBu_r</code> when the values cross zero (velocities, net fluxes), otherwise jet —
+            the rule fdsreader's Explorer uses (<code>explorer.data.color_limits</code>). Slices, Boundaries, Plot3D.</td></tr>
+          <tr><th>Fixed fdsreader problems</th><td><strong>Boundary data on mesh interfaces</strong>: fdsreader drops whole <code>.bf</code> files or attaches
+            patches to the wrong obstruction (on a large multi-mesh case, hot faces read as ambient); the app re-attaches each patch to the obstruction it lies on.
+            <strong>Stretched meshes</strong> (TRNX/TRNZ): fdsreader cannot merge them; the app interpolates every mesh onto one uniform grid.
+            <strong>Boundary face edges</strong>: fdsreader replaces the last row and column of every face with a copy of the one before; the app builds faces from the patches.
+            <strong>Cell-centred slices</strong>: fdsreader places the values up to half a cell off; the app uses the cell centres.
+            <strong>Obstructions sharing a name</strong>: fdsreader merges unrelated same-named blocks of different meshes (<code>NAME_from-hole-1</code>);
+            the app lists one obstruction per <code>&amp;OBST</code> line, and a name used by several lines becomes <code>NAME #n</code> (n = its order in the input file).
+            <strong>Smoke3D bytes</strong>: fdsreader returns the raw 0–254 codes; the app decodes them to kg/m³, kW/m³ and °C as FDS encoded them.
+            <strong>Obstruction positions</strong>: fdsreader keeps the input XB; the app draws obstructions where FDS put them on the grid, so boundary colours sit on their faces.
+            <strong>Steps file</strong>: an overflowed <code>**********</code> field in <code>CHID_steps.csv</code> no longer loses the whole file.
+            <strong>Boundary reads</strong>: each <code>.bf</code> file is read once, not once per face (cases with many
+            boundary faces open, export and colour-scale many times faster).
+            <strong>Short runs</strong>: a <code>CHID_devc.csv</code> with one data row keeps its devices; runs that ended
+            before their first output say so. <strong>Large Smoke3D</strong>: views merge only the frames they draw.
+            <strong>WUI / terrain</strong>: GEOM boundary data (<code>.be</code>, e.g. FIRE ARRIVAL TIME on terrain) has all
+            its frames (fdsreader kept only the first); Smokeview draws GEOM surfaces coloured by it or by SURF;
+            <code>AGL_SLICE</code> slices follow the terrain; fire not arrived yet (1e6 s) shows as no data.
+            <strong>Obstruction colours</strong>: Smokeview, the 3D Scene and the Overview layout use the FDS colours
+            (SURF colour per face, or the OBST <code>COLOR</code>/<code>RGB</code>); INVISIBLE ones are left out (dashed in the layout).
+            A WUI run stopped before its first output still shows its terrain (GEOM shapes in SURF colours).
+            Details in the README.</td></tr>
+          <tr><th>fdsreader Explorer</th><td>fdsreader ships its own viewer. From the project folder:<br>
+            <code>venv\Scripts\fdsreader-explorer-cli CASE</code> (summary), <code>… CASE --slice 0 --time 4.4</code>, <code>… CASE --curve HRR</code>,
+            or <code>… CASE -i</code> for the full-screen terminal view (uses <code>windows-curses</code>, in <code>requirements.txt</code>).
+            In Jupyter: <code>from fdsreader.explorer import explore; explore("CASE")</code> (needs <code>pip install "fdsreader[notebook]"</code>).</td></tr>
+        </tbody></table>
+        {{ code("sim = fdsreader.Simulation(r\"C:\\cases\\room\")\nprint(sim.load_errors)                       # [(module, exception), ...]\nfor d in sim.devices:\n    print(d.id, d.activation_times)          # [(time, state), ...]\np = sim.profiles[\"Wall_T\"]                    # &PROF\nprint(p.times[-1], p.depths[-1], p.values[-1])\nm = sim.meshes[0]\ni, j, k = m.coordinate_to_index((1.0, 0.5, 1.8), cell_centered=True)") }}
+      </section>
+
+      <!-- ═══ EXPORTS ═════════════════════════════════════════ -->
+      <section class="guide-section mb-5" id="exports">
+        <h4><i class="bi bi-download"></i> Exports</h4>
+        <table class="table table-sm"><tbody>
+          <tr><th style="width:28%">Download current frame/plot</th><td>The on-screen PNG, as rendered.</td></tr>
+          <tr><th>HD PNG (300 DPI)</th><td>Re-renders exactly the plot on screen at 300 DPI on every viewer (multi-time grids, profiles, time series, comparisons included). Figure style follows the app theme:
+            dark theme → dark figure; light or sky-blue theme → white, print-friendly figure for papers.</td></tr>
+          <tr><th>Separate PNGs (ZIP)</th><td>Slices and boundaries, multi-timestep mode: one 300 DPI PNG per selected time with a shared colour scale and its own colourbar.</td></tr>
+          <tr><th>PNG sequence (ZIP)</th><td>Evenly spaced frames between From/To for slices, boundaries, Smoke3D and particles — import into PowerPoint or ffmpeg for video.</td></tr>
+          <tr><th>GIF</th><td>Slice and boundary animations at the chosen FPS.</td></tr>
+        </tbody></table>
+      </section>
+
+      <!-- ═══ INTERFACE ═══════════════════════════════════════ -->
+      <section class="guide-section mb-5" id="interface">
+        <h4><i class="bi bi-palette"></i> Themes &amp; keyboard shortcuts</h4>
+        <p>Three themes from the navbar buttons: <i class="bi bi-moon-fill"></i> dark (default), <i class="bi bi-sun-fill"></i> light,
+          <i class="bi bi-cloud-fill"></i> sky blue. The choice is remembered per browser and also sets the style of HD exports.</p>
+        <table class="table table-sm" style="max-width:520px"><tbody>
+          <tr><td><kbd>Space</kbd></td><td>Play / pause animation (Slice, Boundary, Smoke3D)</td></tr>
+          <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Previous / next frame</td></tr>
+          <tr><td><kbd>Home</kbd> <kbd>End</kbd></td><td>First / last frame</td></tr>
+          <tr><td><kbd>Enter</kbd></td><td>Load the simulation path (Home) / go to folder (Browse)</td></tr>
+        </tbody></table>
+        <p class="small text-secondary">Shortcuts are ignored while typing in a field.</p>
+      </section>
+
+      <!-- ═══ API ═════════════════════════════════════════════ -->
+      <section class="guide-section mb-5" id="api">
+        <h4><i class="bi bi-braces"></i> REST API</h4>
+        <p class="small">Every plot is produced by a JSON endpoint you can script against (e.g. batch-render the same figure for many cases).
+          POST bodies take <code>path</code> (simulation folder) plus the same parameters as the page controls; render endpoints return
+          <code>{"image_b64": "data:image/png;base64,…"}</code>, downloads return files, errors return <code>{"error": "…"}</code>.</p>
+        <div class="table-responsive" style="max-height:420px">
+          <table class="table table-sm small">
+            <thead><tr><th>Endpoint</th><th>Methods</th></tr></thead>
+            <tbody>{% for rule, methods in api_routes %}<tr><td><code>{{ rule }}</code></td><td>{{ methods }}</td></tr>{% endfor %}</tbody>
+          </table>
+        </div>
+        {{ code("import requests, base64\nr = requests.post(\"http://localhost:5000/api/overview\", json={\"path\": r\"C:\\cases\\steckler\"})\nprint(r.json()[\"inventory\"])") }}
+      </section>
+
+      <!-- ═══ TROUBLESHOOTING ═════════════════════════════════ -->
+      <section class="guide-section mb-5" id="troubleshooting">
+        <h4><i class="bi bi-life-preserver"></i> Troubleshooting</h4>
+        <table class="table table-sm small"><tbody>
+          <tr><th style="width:30%">“Directory not found” / nothing loads</th><td>Point to the folder containing <code>CHID.smv</code>, not to the <code>.fds</code> file. Paths with spaces are fine.
+            The error box lists any cases found up to three folders below the given one; click one to load it.
+            If the last case was moved or deleted, Home says so and forgets it.</td></tr>
+          <tr><th>A viewer list is empty</th><td>The case wrote no such output — see <a class="text-info" href="#outputs">the input table</a>.</td></tr>
+          <tr><th>Parsing error after an FDS update</th><td>Upgrade fdsreader (<code>pip install -U fdsreader</code>); its version must support your FDS output format.</td></tr>
+          <tr><th>Slow or memory-hungry</th><td><code>to_global()</code> builds a full array for every output time; large multi-mesh cases with many frames need RAM. Use single-mesh mode, fewer animation frames, or a larger <code>DT_SLCF</code>.</td></tr>
+          <tr><th>Two slices at a mesh interface</th><td>A cell-centred slice exactly on a mesh border is written twice by FDS; the merged view uses the first copy.</td></tr>
+          <tr><th>New results not showing</th><td>Parsed cases are cached per path for speed; use <em>Reload case</em> on the Overview page to re-read a case that is still running.</td></tr>
+        </tbody></table>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function bindCopyButtons(root) {
+  root.querySelectorAll('.copy-btn').forEach(btn => btn.addEventListener('click', async () => {
+    const code = btn.parentElement.querySelector('code') || btn.parentElement;
+    try { await navigator.clipboard.writeText(code.innerText); btn.textContent = 'copied'; }
+    catch (e) { btn.textContent = 'select & Ctrl+C'; }
+    setTimeout(() => (btn.textContent = 'copy'), 1500);
+  }));
+}
+function highlightTocOnScroll(sections, tocLinks) {
+  if (!('IntersectionObserver' in window)) return;
+  const obs = new IntersectionObserver(entries => entries.forEach(e => {
+    if (!e.isIntersecting) return;
+    Object.values(tocLinks).forEach(a => a.classList.remove('active'));
+    if (tocLinks[e.target.id]) tocLinks[e.target.id].classList.add('active');
+  }), { rootMargin: '-80px 0px -70% 0px' });
+  sections.forEach(s => obs.observe(s));
+}
+</script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  bindCopyButtons(document);
+  const secs = [...document.querySelectorAll('.guide-section')];
+  const toc = Object.fromEntries([...document.querySelectorAll('[data-toc-for]')].map(a => [a.dataset.tocFor, a]));
+  highlightTocOnScroll(secs, toc);
+});
+</script>
+{% endblock %}

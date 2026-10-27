@@ -1,0 +1,24 @@
+# Core web framework
+flask>=3.0.0
+
+# FDS simulation data reader (1.13 API: load_errors, profiles, activation_times, GEOM surf_ind)
+fdsreader>=1.13.0
+
+# Numerical computation
+numpy>=1.24.0
+
+# Plot rendering (Agg backend, high-res PNG export at 300 DPI)
+matplotlib>=3.7.0
+
+# Image processing (GIF animation export)
+Pillow>=9.0.0
+
+# fdsreader optional features used by the app
+pandas>=2.0          # DeviceCollection.to_pandas_dataframe, CSV downloads
+pyyaml>=6.0          # fdsreader.export raw-data export (YAML metadata)
+pathos>=0.3          # imported by fdsreader.export (run in-process by the app)
+windows-curses>=2.3; sys_platform == "win32"   # fdsreader Explorer terminal UI (fdsreader-explorer-cli CASE -i)
+
+# Standard library modules also used (no install needed):
+#   io, base64, re, zipfile, os, traceback
+

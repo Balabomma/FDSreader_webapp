@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}FDSReader Webapp — Smokeview{% endblock %}
+
+{% block head %}
+<style>
+  .sv-wrap { position: relative; width: 100%; height: calc(100vh - 175px); min-height: 420px; background: #000; border-radius: 6px; overflow: hidden; }
+  .sv-wrap canvas { display: block; }
+  .sv-bars { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+  .sv-status { position: absolute; left: 8px; bottom: 6px; font-size: 12px; color: #ddd; text-shadow: 0 0 3px #000; pointer-events: none; }
+  .sv-label { font-size: 10px; color: #ffd27a; background: rgba(0,0,0,.55); padding: 0 3px; border-radius: 3px; white-space: nowrap; }
+  .sv-side .form-label, .sv-side .form-check-label { font-size: .8rem; }
+  .sv-side h6 { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--text-secondary, #9aa); margin: .7rem 0 .3rem; }
+  .sv-play { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .sv-play input[type=range] { flex: 1 1 200px; }
+  .sv-row { display: flex; gap: 4px; align-items: center; }
+  .sv-row > * { flex: 1 1 0; min-width: 0; }
+  @media (max-width: 991px) { .sv-wrap { height: 60vh; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3">
+  <div class="row g-3">
+    <div class="col-lg-3">
+      <div class="card sticky-sidebar">
+        <div class="card-header d-flex align-items-center">
+          <i class="bi bi-fire text-danger me-2"></i><h6 class="mb-0">Smokeview</h6>
+          <span class="ms-auto small text-secondary" id="svCase"></span>
+        </div>
+        <div class="card-body overflow-auto sv-side" style="max-height:calc(100vh - 130px)">
+
+          <h6>Smoke &amp; fire (Smoke3D)</h6>
+          <div class="form-check"><input class="form-check-input sv-on" type="checkbox" id="svSootOn"><label class="form-check-label" for="svSootOn">Smoke (soot density)</label></div>
+          <select class="form-select form-select-sm mb-1" id="svSoot"></select>
+          <label class="form-label mb-0" for="svSmokeScale">Smoke thickness ×<span id="svSmokeScaleV">1.0</span></label>
+          <input type="range" class="form-range" id="svSmokeScale" min="-2" max="2" step="0.1" value="0" title="Multiplies K ρ Δs (Beer–Lambert); 1 = physical">
+          <div class="form-check"><input class="form-check-input sv-on" type="checkbox" id="svFireOn"><label class="form-check-label" for="svFireOn">Fire (HRRPUV)</label></div>
+          <select class="form-select form-select-sm mb-1" id="svFire"></select>
+          <div class="sv-row">
+            <div><label class="form-label mb-0" for="svFireCut">Cutoff kW/m³</label><input type="number" class="form-control form-control-sm" id="svFireCut" value="200" min="0" step="10"></div>
+            <div><label class="form-label mb-0" for="svFireDepth">50 % depth m</label><input type="number" class="form-control form-control-sm" id="svFireDepth" value="0.5" min="0.01" step="0.05"></div>
+          </div>
+          <div class="form-check mt-1"><input class="form-check-input sv-on" type="checkbox" id="svTempOn"><label class="form-check-label" for="svTempOn">Colour volume (temperature, other species)</label></div>
+          <select class="form-select form-select-sm mb-1" id="svTemp"></select>
+          <div class="sv-row">
+            <div><label class="form-label mb-0" for="svTempLo">Show from</label><input type="number" class="form-control form-control-sm" id="svTempLo" placeholder="auto"></div>
+            <div><label class="form-label mb-0" for="svTempHi">to</label><input type="number" class="form-control form-control-sm" id="svTempHi" placeholder="auto"></div>
+          </div>
+          <div class="sv-row mt-1">
+            <div><label class="form-label mb-0" for="svDetail">Volume detail</label>
+              <select class="form-select form-select-sm" id="svDetail"><option value="500000">fast (0.5 M)</option><option value="2000000" selected>normal (2 M)</option><option value="8000000">full (8 M)</option></select></div>
+          </div>
+
+          <h6>Slices</h6>
+          <select class="form-select form-select-sm" id="svSlices" multiple size="4" title="Ctrl/Shift-click for several"></select>
+          <div id="svCutBox" class="d-none mt-1" title="3-D slices (&amp;SLCF XB= over a volume) are drawn as one plane through the volume">
+            <div class="sv-row">
+              <span class="small" style="flex:0 0 auto">3-D cut</span>
+              <select class="form-select form-select-sm" id="svCutAxis" style="flex:0 0 52px">
+                <option value="x">x</option><option value="y">y</option><option value="z" selected>z</option>
+              </select>
+              <input type="range" class="form-range" id="svCutPos" min="0" max="1" step="0.005" value="0.5">
+            </div>
+            <div class="small text-secondary" id="svCutV"></div>
+          </div>
+          <div class="form-check mt-1" title="&amp;SLCF SLICETYPE='INCLUDE_GEOM' (a plane through the cut cells of a &amp;GEOM) or 'CUT_CELLS' (the cut cells; FDS writes no values for them, so they are drawn as a grid)">
+            <input class="form-check-input sv-on" type="checkbox" id="svGslcOn"><label class="form-check-label" for="svGslcOn">Cut-cell slice (&amp;GEOM)</label></div>
+          <select class="form-select form-select-sm mb-1" id="svGslc"></select>
+          <div class="form-check" title="Arrows from the U/V/W-VELOCITY files FDS writes beside a slice with VECTOR=T, drawn on the slices selected above">
+            <input class="form-check-input sv-on" type="checkbox" id="svVecOn"><label class="form-check-label" for="svVecOn">Velocity vectors <span class="text-secondary" id="svVecN"></span></label></div>
+          <div class="sv-row mb-1">
+            <select class="form-select form-select-sm" id="svVecStride" title="Arrow density">
+              <option value="">auto density</option><option value="1">every point</option><option value="2">every 2nd</option><option value="3">every 3rd</option><option value="4">every 4th</option></select>
+            <select class="form-select form-select-sm" id="svVecColor" title="Arrow colour">
+              <option value="speed">colour by speed</option><option value="white">white</option><option value="black">black</option></select>
+          </div>
+          <div class="form-check" title="As Smokeview draws a vector slice: the arrows only. Untick to keep the coloured plane under them (then white or black arrows read best)">
+            <input class="form-check-input" type="checkbox" id="svVecOnly" checked><label class="form-check-label" for="svVecOnly">Arrows only (hide the slice plane)</label></div>
+          <label class="form-label mb-0" for="svVecLen">Vector length ×<span id="svVecLenV">1.00</span></label>
+          <input type="range" class="form-range" id="svVecLen" min="0.25" max="4" step="0.25" value="1">
+          <div class="sv-row mt-1">
+            <div><input type="number" class="form-control form-control-sm" id="svSliceMin" placeholder="min auto"></div>
+            <div><input type="number" class="form-control form-control-sm" id="svSliceMax" placeholder="max auto"></div>
+          </div>
+          <label class="form-label mb-0" for="svSliceOpacity">Slice opacity <span id="svSliceOpacityV">1.00</span></label>
+          <input type="range" class="form-range" id="svSliceOpacity" min="0.1" max="1" step="0.05" value="1">
+
+          <h6>Boundary (on obstructions)</h6>
+          <div class="form-check"><input class="form-check-input sv-on" type="checkbox" id="svBndfOn"><label class="form-check-label" for="svBndfOn">Colour obstruction faces</label></div>
+          <select class="form-select form-select-sm mb-1" id="svBndf"></select>
+          <div class="sv-row">
+            <div><input type="number" class="form-control form-control-sm" id="svBndfMin" placeholder="min auto"></div>
+            <div><input type="number" class="form-control form-control-sm" id="svBndfMax" placeholder="max auto"></div>
+          </div>
+
+          <h6>GEOM surfaces (terrain, &amp;GEOM)</h6>
+          <div class="form-check"><input class="form-check-input sv-on" type="checkbox" id="svGeomOn"><label class="form-check-label" for="svGeomOn">Show GEOM surfaces</label></div>
+          <select class="form-select form-select-sm mb-1" id="svGeom"></select>
+          <div class="sv-row">
+            <div><input type="number" class="form-control form-control-sm" id="svGeomMin" placeholder="min auto"></div>
+            <div><input type="number" class="form-control form-control-sm" id="svGeomMax" placeholder="max auto"></div>
+          </div>
+
+          <h6>Isosurface · particles · devices</h6>
+          <div class="form-check"><input class="form-check-input sv-on" type="checkbox" id="svIsoOn"><label class="form-check-label" for="svIsoOn">Isosurface</label></div>
+          <div class="sv-row mb-1"><select class="form-select form-select-sm" id="svIso"></select><select class="form-select form-select-sm" id="svIsoLevel"><option value="">all levels</option></select></div>
+          <div class="form-check"><input class="form-check-input sv-on" type="checkbox" id="svPartOn"><label class="form-check-label" for="svPartOn">Particles</label></div>
+          <div class="sv-row mb-1"><select class="form-select form-select-sm" id="svPart"></select><select class="form-select form-select-sm" id="svPartQ"><option value="">class colour</option></select></div>
+          <div class="form-check"><input class="form-check-input" type="checkbox" id="svDevOn"><label class="form-check-label" for="svDevOn">Devices</label></div>
+          <div class="form-check"><input class="form-check-input" type="checkbox" id="svDevLabels"><label class="form-check-label" for="svDevLabels">Device labels</label></div>
+
+          <h6>Geometry &amp; colours</h6>
+          <div class="form-check"><input class="form-check-input" type="checkbox" id="svObstOn" checked><label class="form-check-label" for="svObstOn">Obstructions (hidden/shown in time)</label></div>
+          <label class="form-label mb-0" for="svObstOpacity">Obstruction opacity <span id="svObstOpacityV">1.00</span></label>
+          <input type="range" class="form-range" id="svObstOpacity" min="0.1" max="1" step="0.05" value="1">
+          <div class="form-check"><input class="form-check-input" type="checkbox" id="svMeshOn"><label class="form-check-label" for="svMeshOn">Mesh outlines</label></div>
+          <div class="sv-row mt-1">
+            <div><label class="form-label mb-0" for="svCmap">Colour map</label>
+              <select class="form-select form-select-sm" id="svCmap"><option value="rainbow">Rainbow (Smokeview)</option><option value="hot">Hot</option><option value="viridis">Viridis</option><option value="coolwarm">Blue–red</option><option value="grey">Grey</option></select></div>
+            <div><label class="form-label mb-0" for="svBg">Background</label>
+              <select class="form-select form-select-sm" id="svBg"><option value="#000000">black</option><option value="#1b1f2a">dark</option><option value="#808890">grey</option><option value="#ffffff">white</option></select></div>
+          </div>
+
+          <h6>Clip</h6>
+          <div class="form-check"><input class="form-check-input" type="checkbox" id="svClipOn"><label class="form-check-label" for="svClipOn">Clip the scene</label></div>
+          <div id="svClip"></div>
+
+          <h6>View</h6>
+          <div class="btn-group btn-group-sm w-100 mb-1" role="group">
+            <button class="btn btn-outline-secondary" data-view="front">Front</button>
+            <button class="btn btn-outline-secondary" data-view="back">Back</button>
+            <button class="btn btn-outline-secondary" data-view="left">Left</button>
+            <button class="btn btn-outline-secondary" data-view="right">Right</button>
+            <button class="btn btn-outline-secondary" data-view="top">Top</button>
+            <button class="btn btn-outline-secondary" data-view="iso">3-D</button>
+          </div>
+          <div class="input-group input-group-sm">
+            <button class="btn btn-outline-success" id="svShot" style="flex:1 1 auto"><i class="bi bi-camera"></i> Save PNG</button>
+            <select class="form-select" id="svShotScale" style="flex:0 0 92px" title="Picture resolution: the view is rendered again at this multiple of the screen">
+              <option value="1">screen</option><option value="2" selected>2×</option><option value="4">4×</option>
+            </select>
+          </div>
+          <p class="small text-secondary mt-2 mb-0">Drag to rotate, right-drag to pan, scroll to zoom. Smoke is drawn the Smokeview way:
+            each ray through the cloud is attenuated by exp(−K ρ Δs), with K the SMOKF3D mass extinction coefficient.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-9">
+      <div class="card">
+        <div class="card-body p-1">
+          <div class="sv-wrap" id="svView">
+            <div class="sv-bars" id="svBars"></div>
+            <div class="sv-status" id="svStatus"></div>
+          </div>
+          <div class="sv-play mt-2 px-1">
+            <button class="btn btn-sm btn-outline-secondary" id="svBack" title="Previous frame"><i class="bi bi-skip-backward-fill"></i></button>
+            <button class="btn btn-sm btn-danger" id="svPlay" title="Play / pause"><i class="bi bi-play-fill"></i></button>
+            <button class="btn btn-sm btn-outline-secondary" id="svFwd" title="Next frame"><i class="bi bi-skip-forward-fill"></i></button>
+            <input type="range" class="form-range" id="svTime" min="0" max="0" step="1" value="0">
+            <span class="small text-nowrap" id="svTimeV" style="min-width:90px">t = 0 s</span>
+            <select class="form-select form-select-sm" id="svFps" style="width:auto" title="Frames per second">
+              <option value="2">2 fps</option><option value="5">5 fps</option><option value="10" selected>10 fps</option><option value="20">20 fps</option><option value="30">30 fps</option></select>
+            <select class="form-select form-select-sm" id="svSkip" style="width:auto" title="Output frames per step">
+              <option value="1">every frame</option><option value="2">every 2nd</option><option value="5">every 5th</option><option value="10">every 10th</option></select>
+            <div class="form-check mb-0"><input class="form-check-input" type="checkbox" id="svLoop" checked><label class="form-check-label small" for="svLoop">loop</label></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="importmap">
+{ "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module" src="/static/js/smokeview.js"></script>
+{% endblock %}

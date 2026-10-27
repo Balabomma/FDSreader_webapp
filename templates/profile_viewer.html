@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}FDSReader Webapp — Wall Profiles{% endblock %}
+{% block content %}
+<div class="container-fluid py-3">
+  <div class="row g-3">
+    <div class="col-lg-3">
+      <div class="card bg-dark border-secondary sticky-sidebar">
+        <div class="card-header bg-dark border-secondary d-flex align-items-center">
+          <i class="bi bi-thermometer-sun text-warning me-2"></i>
+          <h6 class="mb-0">Wall Profiles (&amp;PROF)</h6>
+        </div>
+        <div class="card-body overflow-auto" style="max-height:calc(100vh - 130px)" id="pfControls">
+          <div class="mb-2">
+            <label class="form-label small text-secondary">Profile</label>
+            <select id="pfSelect" class="form-select form-select-sm bg-dark border-secondary" onchange="pfSelected()"></select>
+          </div>
+          <div class="alert alert-dark border-secondary small p-2 mb-3" id="pfInfo">Loading…</div>
+
+          <label class="form-label small text-secondary mb-0">Through the solid at several times</label>
+          <div class="row g-2 mb-1">
+            <div class="col-8"><input type="text" id="pfTimes" class="form-control form-control-sm bg-dark border-secondary" placeholder="times, e.g. 60 300 600"></div>
+            <div class="col-4"><input type="number" id="pfCurves" class="form-control form-control-sm bg-dark border-secondary" value="6" min="1" title="Number of evenly spaced times when no times are given"></div>
+          </div>
+          <button class="btn btn-warning btn-sm w-100 mb-3" onclick="pfRender('depth')"><i class="bi bi-distribute-horizontal"></i> Value vs depth</button>
+
+          <label class="form-label small text-secondary mb-0">History at depths (mm)</label>
+          <input type="text" id="pfDepths" class="form-control form-control-sm bg-dark border-secondary mb-1" placeholder="0, mid, back face">
+          <button class="btn btn-warning btn-sm w-100 mb-3" onclick="pfRender('time')"><i class="bi bi-graph-up"></i> Value vs time</button>
+
+          <hr class="border-secondary my-3">
+          <button class="btn btn-outline-success btn-sm w-100 mb-2" onclick="pfCsv()"><i class="bi bi-filetype-csv"></i> CSV (time, depth, value)</button>
+          <button class="btn btn-outline-secondary btn-sm w-100 mb-2" onclick="downloadCurrentImage()"><i class="bi bi-download"></i> Download PNG</button>
+          <button class="btn btn-outline-success btn-sm w-100" onclick="downloadViewHD()"><i class="bi bi-download"></i> HD PNG (300 DPI)</button>
+          <p class="small text-secondary mt-3 mb-0">Read with <code>sim.profiles[ID]</code> (<code>times</code>, <code>depths</code>, <code>values</code>).
+            Depth 0 is the exposed face at the <code>&amp;PROF</code> point; the solid grid can change size over time (e.g. charring).</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-9">
+      <div class="card bg-dark border-secondary">
+        <div class="card-header bg-dark border-secondary d-flex justify-content-between align-items-center">
+          <h6 class="mb-0"><i class="bi bi-thermometer-sun"></i> Solid-phase profile</h6>
+          <span class="badge bg-secondary" id="displayBadge">No plot</span>
+        </div>
+        <div class="card-body text-center p-2">
+          <div class="placeholder-message" id="placeholderMsg"><i class="bi bi-arrow-left-circle display-4 text-secondary"></i><p class="text-secondary mt-3">Pick a profile and plot it through the solid or over time.</p></div>
+          <img id="plotImage" class="img-fluid d-none" src="" alt="Wall profile">
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script>document.addEventListener('DOMContentLoaded', () => pfInit());</script>{% endblock %}

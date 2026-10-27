@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}FDSReader Webapp — 3D Scene{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3">
+  <div class="row g-3">
+    <div class="col-lg-3">
+      <div class="card sticky-sidebar">
+        <div class="card-header d-flex align-items-center">
+          <i class="bi bi-badge-3d text-info me-2"></i><h6 class="mb-0">3D Scene</h6>
+        </div>
+        <div class="card-body overflow-auto" style="max-height:calc(100vh - 130px)">
+          <label class="form-label small text-secondary mb-0">Time (s) <span id="scTimeInfo" class="text-warning"></span></label>
+          <div class="d-flex gap-2 align-items-center mb-1">
+            <input type="range" class="form-range" id="scTime" min="0" max="1" step="0.1" value="0">
+            <input type="number" class="form-control form-control-sm" id="scTimeNum" style="width:90px" value="0">
+          </div>
+          <hr class="border-secondary my-2">
+          <div class="small text-secondary mb-1">Layers</div>
+          <div class="form-check"><input class="form-check-input sc-layer" type="checkbox" value="meshes" id="scL_meshes" checked><label class="form-check-label small" for="scL_meshes">Mesh outlines</label></div>
+          <div class="form-check"><input class="form-check-input sc-layer" type="checkbox" value="obstructions" id="scL_obst" checked><label class="form-check-label small" for="scL_obst">Obstructions (visibility at t)</label></div>
+          <label class="form-label small text-secondary mb-0 ms-4" for="scObstOpacity">Opacity <span id="scObstOpacityV">0.55</span> &times; FDS TRANSPARENCY</label>
+          <input type="range" class="form-range ms-4" style="width:calc(100% - 1.5rem)" id="scObstOpacity" min="0.05" max="1" step="0.05" value="0.55">
+          <div class="form-check"><input class="form-check-input sc-layer" type="checkbox" value="devices" id="scL_devc" checked><label class="form-check-label small" for="scL_devc">Devices</label></div>
+
+          <div class="form-check mt-2"><input class="form-check-input sc-layer" type="checkbox" value="isosurface" id="scL_iso"><label class="form-check-label small" for="scL_iso">Isosurface</label></div>
+          <select class="form-select form-select-sm mb-1" id="scIso"></select>
+          <select class="form-select form-select-sm" id="scIsoLevel"><option value="">all levels</option></select>
+
+          <div class="form-check mt-2"><input class="form-check-input sc-layer" type="checkbox" value="slice" id="scL_slice"><label class="form-check-label small" for="scL_slice">Slice plane</label></div>
+          <select class="form-select form-select-sm" id="scSlice"></select>
+
+          <div class="form-check mt-2"><input class="form-check-input sc-layer" type="checkbox" value="particles" id="scL_part"><label class="form-check-label small" for="scL_part">Particles</label></div>
+          <select class="form-select form-select-sm" id="scPart"></select>
+
+          <div class="form-check mt-2"><input class="form-check-input sc-layer" type="checkbox" value="smoke3d" id="scL_smoke"><label class="form-check-label small" for="scL_smoke">Smoke3D volume (semi-transparent)</label></div>
+          <select class="form-select form-select-sm mb-1" id="scSmoke"></select>
+          <div class="d-flex gap-1 mb-1">
+            <select class="form-select form-select-sm" id="scSmokeDetail" title="Points sent to the browser; blocks keep their maximum so thin flames stay visible"><option value="coarse">coarse (30k)</option><option value="medium" selected>medium (80k)</option><option value="fine">fine (200k, slow)</option></select>
+          </div>
+          <label class="form-label small text-secondary mb-0" for="scSmokeOpacity">Opacity <span id="scSmokeOpacityV">0.50</span></label>
+          <input type="range" class="form-range" id="scSmokeOpacity" min="0.05" max="1" step="0.05" value="0.5">
+          <label class="form-label small text-secondary mb-0" for="scSmokeThr">Hide below <span id="scSmokeThrV">5</span> % of colour range</label>
+          <input type="range" class="form-range" id="scSmokeThr" min="0" max="50" step="1" value="5">
+
+          <div class="form-check mt-2"><input class="form-check-input sc-layer" type="checkbox" value="geom" id="scL_geom"><label class="form-check-label small" for="scL_geom">GEOM boundary (BNDE)</label></div>
+          <select class="form-select form-select-sm mb-1" id="scGeom"></select>
+          <select class="form-select form-select-sm" id="scGeomColour" title="GeomBoundary.surf_ind (FDS 6.10+)"><option value="data">colour by boundary value</option><option value="surface">colour by SURF_ID</option></select>
+
+          <div class="form-check mt-2"><input class="form-check-input sc-layer" type="checkbox" value="geomslice" id="scL_gslc"><label class="form-check-label small" for="scL_gslc">Geometry slice (cut-cell, BNDS)</label></div>
+          <select class="form-select form-select-sm" id="scGslice"></select>
+
+          <button class="btn btn-danger btn-sm w-100 mt-3" onclick="scRender()"><i class="bi bi-badge-3d"></i> Render</button>
+          <div class="form-check mt-2"><input class="form-check-input" type="checkbox" id="scAuto"><label class="form-check-label small" for="scAuto">Re-render when time changes</label></div>
+          <div class="small text-secondary mt-2" id="scNotes"></div>
+          <hr class="border-secondary my-2">
+          <div class="small text-secondary mb-1">Export triangles at this time</div>
+          <div class="d-flex gap-1">
+            <select id="scExpKind" class="form-select form-select-sm"><option value="isosurface">isosurface</option><option value="geom">GEOM</option><option value="geomslice">geom slice</option></select>
+            <select id="scExpFmt" class="form-select form-select-sm" style="max-width:80px"><option value="obj">OBJ</option><option value="stl">STL</option><option value="ply">PLY</option></select>
+            <button class="btn btn-outline-success btn-sm" onclick="scExport()" title="OBJ for Blender, STL for CAD, PLY (with values) for ParaView"><i class="bi bi-download"></i></button>
+          </div>
+          <p class="small text-secondary mt-2 mb-0">Drag to rotate, scroll to zoom, double-click to reset. Large triangle sets are decimated for the browser.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-9">
+      <div class="card">
+        <div class="card-body p-1"><div id="scPlot" style="width:100%;height:calc(100vh - 120px);min-height:480px"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
+<script>document.addEventListener('DOMContentLoaded', () => scInit());</script>
+{% endblock %}
